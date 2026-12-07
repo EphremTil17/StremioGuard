@@ -1,4 +1,4 @@
-FROM tsaridas/stremio-docker@sha256:4e14aefecf87c5ecea8a1fb4adac2a57b248a5be8ce3948eea74bdcb6f454a43
+FROM tsaridas/stremio-docker@sha256:be5da212776172e10b0680ba73f9198385f63b53949cdb3f949ab0f6d0d8a945
 
 ARG STREMIO_APPLY_PATCHES=1
 
