@@ -142,6 +142,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      # Rootless Docker asks the user's own systemd for cgroups (limits, `docker pause`). The
+      # runner has no login session, so start that systemd, and name its bus outright: the setup
+      # action replaces XDG_RUNTIME_DIR, where Docker would otherwise look for it.
+      - name: Start a systemd user session for rootless Docker
+        if: steps.changed.outputs.touched == 'true'
+        run: |
+          sudo loginctl enable-linger "$USER"
+          bus="/run/user/$(id -u)/bus"
+          for _ in $(seq 20); do [ -S "$bus" ] && break; sleep 0.5; done
+          [ -S "$bus" ]
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=$bus" >> "$GITHUB_ENV"
+
       # The deployment runs rootless Docker, and file ownership inside the hardened containers
       # depends on it: under the runner's own rootful daemon, StremThru cannot write its data.
       - name: Set up rootless Docker
@@ -151,16 +163,17 @@ jobs:
           version: v29.10.1
           rootless: true
           set-host: true
-          # This daemon has no systemd user session to create cgroups in. Without the systemd
-          # driver it runs without cgroups: memory and PID limits are not enforced here.
-          daemon-config: |
-            {"exec-opts": ["native.cgroupdriver=cgroupfs"]}
 
       - name: Check that the tests will use rootless Docker
         if: steps.changed.outputs.touched == 'true'
         run: |
           docker info --format '{{range .SecurityOptions}}{{println .}}{{end}}' | grep -Fx 'name=rootless'
           docker compose version
+          # Limits and pause must work as on the deployment, not be silently ignored.
+          docker run -d --name cgroup-check --memory 64m busybox:1.38.0 sleep 60
+          docker exec cgroup-check cat /sys/fs/cgroup/memory.max | grep -Fx 67108864
+          docker pause cgroup-check
+          docker rm -f cgroup-check
 
       # Pulled first, because the tests give each docker command a short timeout.
       - name: Pull the pinned images and build the Stremio image
@@ -234,6 +247,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      # Rootless Docker asks the user's own systemd for cgroups (limits, `docker pause`). The
+      # runner has no login session, so start that systemd, and name its bus outright: the setup
+      # action replaces XDG_RUNTIME_DIR, where Docker would otherwise look for it.
+      - name: Start a systemd user session for rootless Docker
+        if: steps.changed.outputs.touched == 'true'
+        run: |
+          sudo loginctl enable-linger "$USER"
+          bus="/run/user/$(id -u)/bus"
+          for _ in $(seq 20); do [ -S "$bus" ] && break; sleep 0.5; done
+          [ -S "$bus" ]
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=$bus" >> "$GITHUB_ENV"
+
       # The deployment runs rootless Docker, and file ownership inside the hardened containers
       # depends on it: under the runner's own rootful daemon, StremThru cannot write its data.
       - name: Set up rootless Docker
@@ -243,16 +268,17 @@ jobs:
           version: v29.10.1
           rootless: true
           set-host: true
-          # This daemon has no systemd user session to create cgroups in. Without the systemd
-          # driver it runs without cgroups: memory and PID limits are not enforced here.
-          daemon-config: |
-            {"exec-opts": ["native.cgroupdriver=cgroupfs"]}
 
       - name: Check that the tests will use rootless Docker
         if: steps.changed.outputs.touched == 'true'
         run: |
           docker info --format '{{range .SecurityOptions}}{{println .}}{{end}}' | grep -Fx 'name=rootless'
           docker compose version
+          # Limits and pause must work as on the deployment, not be silently ignored.
+          docker run -d --name cgroup-check --memory 64m busybox:1.38.0 sleep 60
+          docker exec cgroup-check cat /sys/fs/cgroup/memory.max | grep -Fx 67108864
+          docker pause cgroup-check
+          docker rm -f cgroup-check
 
       # Pulled first, because the tests give each docker command a short timeout.
       - name: Pull the images the tests use
