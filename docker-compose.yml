@@ -40,7 +40,7 @@ services:
   # command and would break `logs`, `ps` and `config` too. The check happens
   # when the container runs, so only `up` is affected.
   use-stremio-start-instead:
-    image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+    image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
     restart: "no"
     # Gate only prints a message and exits: no network, no capabilities, no new privileges.
     network_mode: none
@@ -173,7 +173,7 @@ services:
 
   comet-gateway:
     # Sees the gateway tokens: pinned by digest; Dependabot proposes bumps.
-    image: nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+    image: nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
     # restart: "no" like stremio: nothing that fronts debrid traffic should be
     # revived by Docker before the watchdog has re-verified the VPN path. The
     # watchdog auto-starts the Comet trio once gluetun is healthy.
@@ -212,7 +212,7 @@ services:
 
   comet-postgres:
     # Pinned by digest. Majors stay manual: they need a data-directory upgrade.
-    image: postgres:18.7-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     restart: "no"
     mem_limit: 1g
     pids_limit: 256
