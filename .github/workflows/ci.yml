@@ -142,6 +142,22 @@ jobs:
         with:
           python-version: "3.12"
 
+      # The deployment runs rootless Docker, and file ownership inside the hardened containers
+      # depends on it: under the runner's own rootful daemon, StremThru cannot write its data.
+      - name: Set up rootless Docker
+        if: steps.changed.outputs.touched == 'true'
+        uses: docker/setup-docker-action@73d4724fbf5a35e09681793722cf06186c27f833 # v5.8.0
+        with:
+          version: v29.10.1
+          rootless: true
+          set-host: true
+
+      - name: Check that the tests will use rootless Docker
+        if: steps.changed.outputs.touched == 'true'
+        run: |
+          docker info --format '{{range .SecurityOptions}}{{println .}}{{end}}' | grep -Fx 'name=rootless'
+          docker compose version
+
       # Pulled first, because the tests give each docker command a short timeout.
       - name: Pull the pinned images and build the Stremio image
         if: steps.changed.outputs.touched == 'true'
@@ -213,6 +229,22 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+
+      # The deployment runs rootless Docker, and file ownership inside the hardened containers
+      # depends on it: under the runner's own rootful daemon, StremThru cannot write its data.
+      - name: Set up rootless Docker
+        if: steps.changed.outputs.touched == 'true'
+        uses: docker/setup-docker-action@73d4724fbf5a35e09681793722cf06186c27f833 # v5.8.0
+        with:
+          version: v29.10.1
+          rootless: true
+          set-host: true
+
+      - name: Check that the tests will use rootless Docker
+        if: steps.changed.outputs.touched == 'true'
+        run: |
+          docker info --format '{{range .SecurityOptions}}{{println .}}{{end}}' | grep -Fx 'name=rootless'
+          docker compose version
 
       # Pulled first, because the tests give each docker command a short timeout.
       - name: Pull the images the tests use
