@@ -151,6 +151,10 @@ jobs:
           version: v29.10.1
           rootless: true
           set-host: true
+          # This daemon has no systemd user session to create cgroups in. Without the systemd
+          # driver it runs without cgroups: memory and PID limits are not enforced here.
+          daemon-config: |
+            {"exec-opts": ["native.cgroupdriver=cgroupfs"]}
 
       - name: Check that the tests will use rootless Docker
         if: steps.changed.outputs.touched == 'true'
@@ -239,6 +243,10 @@ jobs:
           version: v29.10.1
           rootless: true
           set-host: true
+          # This daemon has no systemd user session to create cgroups in. Without the systemd
+          # driver it runs without cgroups: memory and PID limits are not enforced here.
+          daemon-config: |
+            {"exec-opts": ["native.cgroupdriver=cgroupfs"]}
 
       - name: Check that the tests will use rootless Docker
         if: steps.changed.outputs.touched == 'true'
