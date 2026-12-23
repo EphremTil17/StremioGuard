@@ -22,6 +22,7 @@ from stremioguard.config import (
     SubprocessRunner,
     compose_command,
 )
+from tests.compose_images import compose_image
 
 from .conftest import make_comet_config
 
@@ -34,8 +35,8 @@ TEST_PREFIX = os.environ.get("STREMIOGUARD_TEST_PREFIX", "sgfix13-")
 
 COMET_LIVE_DIGEST = "sha256:31a41fa64ed2e174fe0bae915a168a0c77ae4bca17b7efb8fa3a31d7c9f164ea"
 COMET_LIVE_IMAGE = f"g0ldyy/comet@{COMET_LIVE_DIGEST}"
-BUSYBOX_DIGEST = "sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662"
-BUSYBOX_IMAGE = f"busybox@{BUSYBOX_DIGEST}"
+BUSYBOX_IMAGE = compose_image("busybox")
+BUSYBOX_DIGEST = BUSYBOX_IMAGE.partition("@")[2]
 
 
 @pytest.fixture()

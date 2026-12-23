@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 
 from stremioguard.comet_gateway import CometGatewayConfig, CometGatewayManager
+from tests.compose_images import compose_image
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("STREMIOGUARD_DOCKER_TESTS") != "1",
@@ -30,7 +31,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 CONTAINER_PREFIX = os.environ.get("STREMIOGUARD_DOCKER_TEST_PREFIX", "sgfix11-")
-NGINX_IMAGE = "nginx@sha256:fb4658584bd9a916ffb6f6e365f97c25cfdb2923801f551ea08356e695f14ff7"
+NGINX_IMAGE = compose_image("nginx")
 DEFAULT_COMET_IMAGE = (
     "g0ldyy/comet@sha256:31a41fa64ed2e174fe0bae915a168a0c77ae4bca17b7efb8fa3a31d7c9f164ea"
 )

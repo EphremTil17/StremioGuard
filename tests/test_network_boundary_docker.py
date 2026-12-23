@@ -22,21 +22,18 @@ import pytest
 
 from stremioguard.config import SubprocessRunner, compose_command
 from stremioguard.guard import DNS_BLOCK_RULE, GluetunGuard
+from tests.compose_images import compose_image
 from tests.conftest import make_config
 
 PREFIX = os.environ.get("STREMIOGUARD_DOCKER_TEST_PREFIX", "sgfix8-")
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-GLUETUN_IMAGE = (
-    "qmcgaw/gluetun@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027"
-)
+GLUETUN_IMAGE = compose_image("qmcgaw/gluetun")
 COMET_IMAGE = "g0ldyy/comet@sha256:31a41fa64ed2e174fe0bae915a168a0c77ae4bca17b7efb8fa3a31d7c9f164ea"
-NGINX_IMAGE = "nginx@sha256:fb4658584bd9a916ffb6f6e365f97c25cfdb2923801f551ea08356e695f14ff7"
-POSTGRES_IMAGE = "postgres@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b"
-STREMTHRU_IMAGE = (
-    "muniftanjim/stremthru@sha256:947cfcb2601c67f2f21eb11bd1ea1e555889cec9e0b347cefd0c63754b9c641a"
-)
-BUSYBOX_IMAGE = "busybox@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662"
+NGINX_IMAGE = compose_image("nginx")
+POSTGRES_IMAGE = compose_image("postgres")
+STREMTHRU_IMAGE = compose_image("muniftanjim/stremthru")
+BUSYBOX_IMAGE = compose_image("busybox")
 STREMIO_IMAGE = "stremioguard-stremio:local"
 
 pytestmark = pytest.mark.skipif(

@@ -92,39 +92,198 @@ jobs:
         if: steps.changed.outputs.touched == 'true'
         run: docker build --pull -f docker/stremio/Dockerfile -t stremioguard-stremio:ci .
 
-  # Merges a Dependabot update of the Stremio base image once both jobs above have passed. It
-  # runs after them (`needs`), so it does not depend on branch protection settings, and it
-  # merges only the exact commit that was tested, then deletes Dependabot's branch. Anything else Dependabot opens, such as the
-  # compose images that CI does not run, waits for review.
+  # Runs the images docker-compose.yml pins: the nginx gateway, Postgres password rotation, and the
+  # whole hardened stack (StremThru and Stremio included) before and after a restart. The suites
+  # read the pins from docker-compose.yml (tests/compose_images.py), so an update is tested with
+  # the images it proposes. Left out: gluetun's VPN tests, which the next job runs, and
+  # test_ac11, which fails when an image needs fewer privileges than it is given.
+  compose-images:
+    name: Run the pinned compose images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      tested: ${{ steps.test.outcome }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check whether this change touches the images or their tests
+        id: changed
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then base=$PR_BASE; head=$PR_HEAD; else base=$PUSH_BEFORE; head=$PUSH_AFTER; fi
+          # An unknown base (a new branch, a force push) tests rather than guesses.
+          if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            echo "touched=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$base" "$head" -- docker-compose.yml .github/workflows/ci.yml 'tests/*_docker.py' tests/test_gateway_integration.py tests/compose_images.py | grep -q .; then
+            echo "touched=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "touched=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up uv
+        if: steps.changed.outputs.touched == 'true'
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        if: steps.changed.outputs.touched == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # Pulled first, because the tests give each docker command a short timeout.
+      - name: Pull the pinned images and build the Stremio image
+        if: steps.changed.outputs.touched == 'true'
+        run: |
+          {
+            sed -nE 's/^ +image: +([^ ]+@sha256:[0-9a-f]{64}) *$/\1/p' docker-compose.yml
+            grep -hoE 'g0ldyy/comet@sha256:[0-9a-f]{64}' tests/test_network_boundary_docker.py tests/test_gateway_integration.py
+          } | sort -u | xargs -n 1 docker pull --quiet
+          docker build --pull -f docker/stremio/Dockerfile -t stremioguard-stremio:local .
+
+      - name: Run the real-image suites
+        id: test
+        if: steps.changed.outputs.touched == 'true'
+        env:
+          STREMIOGUARD_DOCKER_TESTS: "1"
+        run: >-
+          uv run pytest -v --durations=10
+          tests/test_gateway_integration.py
+          tests/test_postgres_docker.py
+          tests/test_network_boundary_docker.py::test_ac5_namespace_images_behave_identically_with_net_raw_dropped
+          tests/test_container_hardening_docker.py::test_ac10_throwaway_hardened_stack_healthy_and_restarts_cleanly
+          tests/test_container_hardening_docker.py::test_ac12_gateway_liveness_detects_worker_freeze_and_recovers
+
+  # Runs the pinned gluetun against a throwaway OpenVPN server: DNS stays blocked through
+  # reconnects and restarts, bad firewall rules fail closed, the pinned settings win over the env
+  # file, and the watchdog's probes work inside it. No real VPN provider or credential is used.
+  # Skipped when only the other images' pins change, so gluetun cannot hold up their updates.
+  gluetun-image:
+    name: Run the pinned gluetun image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      tested: ${{ steps.test.outcome }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check whether this change touches gluetun or its tests
+        id: changed
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then base=$PR_BASE; head=$PR_HEAD; else base=$PUSH_BEFORE; head=$PUSH_AFTER; fi
+          # An unknown base (a new branch, a force push) tests rather than guesses.
+          if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            echo "touched=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$base" "$head" -- .github/workflows/ci.yml 'tests/*_docker.py' tests/test_probe_integration.py tests/compose_images.py)
+          compose=$(git diff -U0 "$base" "$head" -- docker-compose.yml | sed -E '/^(\+\+\+|---) /d; /^[+-]/!d; /^[+-] +image: (nginx|postgres|busybox|muniftanjim\/stremthru):/d')
+          if [ -n "$files$compose" ]; then echo "touched=true"; else echo "touched=false"; fi >> "$GITHUB_OUTPUT"
+
+      - name: Set up uv
+        if: steps.changed.outputs.touched == 'true'
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        if: steps.changed.outputs.touched == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # Pulled first, because the tests give each docker command a short timeout.
+      - name: Pull the images the tests use
+        if: steps.changed.outputs.touched == 'true'
+        run: |
+          {
+            sed -nE 's/^ +image: +((qmcgaw\/gluetun|busybox):[^ ]+@sha256:[0-9a-f]{64}) *$/\1/p' docker-compose.yml
+            grep -hoE 'g0ldyy/comet@sha256:[0-9a-f]{64}' tests/test_network_boundary_docker.py
+          } | sort -u | xargs -n 1 docker pull --quiet
+
+      - name: Run the gluetun suites
+        id: test
+        if: steps.changed.outputs.touched == 'true'
+        env:
+          STREMIOGUARD_DOCKER_TESTS: "1"
+        run: >-
+          uv run pytest -v --durations=10
+          tests/test_network_boundary_docker.py
+          tests/test_container_hardening_docker.py::test_ac8_real_gluetun_pins_all_listeners_auth_and_firewall
+          tests/test_probe_integration.py
+          tests/test_host_files_docker.py::test_ac15_optin_docker_wget_head_matches_urllib_head
+          --deselect tests/test_network_boundary_docker.py::test_ac5_namespace_images_behave_identically_with_net_raw_dropped
+
+  # Merges a Dependabot image update once every job above has passed. It runs after them
+  # (`needs`), so it does not depend on branch protection settings, and it merges only the exact
+  # commit that was tested, then deletes Dependabot's branch. A file is merged only if the job
+  # that runs its images did run. Anything else waits for review.
   automerge:
-    name: Merge a passing Dependabot Stremio update
-    needs: [check, stremio-image]
+    name: Merge a passing Dependabot image update
+    needs: [check, stremio-image, compose-images, gluetun-image]
     if: >-
       github.event_name == 'pull_request'
       && github.actor == 'dependabot[bot]'
       && github.event.pull_request.user.login == 'dependabot[bot]'
-      && needs.stremio-image.outputs.built == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
 
     steps:
-      - name: Merge if the update changes only the Stremio Dockerfile
+      - name: Merge if the update changes only tested images
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          STREMIO_BUILT: ${{ needs.stremio-image.outputs.built }}
+          GLUETUN_TESTED: ${{ needs.gluetun-image.outputs.tested }}
+          COMPOSE_TESTED: ${{ needs.compose-images.outputs.tested }}
         run: |
+          leave() { echo "$1; leaving it for review."; exit 0; }
           files=$(gh pr view "$PR" --repo "$REPO" --json files --jq '.files[].path')
           printf 'Changed files:\n%s\n' "$files"
-          # Exactly one file, the Stremio Dockerfile; anything else waits for review.
-          if [ "$files" != "docker/stremio/Dockerfile" ]; then
-            echo "Not a Stremio-only update; leaving it for review."
-            exit 0
-          fi
+          [ -n "$files" ] || leave "No changed files"
+          while IFS= read -r file; do
+            case "$file" in
+              docker/stremio/Dockerfile)
+                [ "$STREMIO_BUILT" = "success" ] || leave "The Stremio image was not built" ;;
+              docker-compose.yml)
+                [ "$COMPOSE_TESTED" = "success" ] || leave "The compose images were not run"
+                # Only digest-pinned image lines, and gluetun's only if its own tests ran.
+                images='nginx|postgres|busybox|muniftanjim\/stremthru'
+                if [ "$GLUETUN_TESTED" = "success" ]; then images="$images|qmcgaw\/gluetun"; fi
+                changed=$(gh api "repos/$REPO/pulls/$PR/files" --jq '.[] | select(.filename == "docker-compose.yml") | .patch' | sed -n '/^[+-]/p')
+                [ -n "$changed" ] || leave "No readable compose diff"
+                other=$(printf '%s\n' "$changed" | sed -E "/^[+-] +image: ($images):[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}\$/d")
+                [ -z "$other" ] || leave "docker-compose.yml changes more than the tested images" ;;
+              *) leave "$file is not an image file" ;;
+            esac
+          done <<< "$files"
           gh pr merge "$PR" --repo "$REPO" --squash --match-head-commit "$HEAD_SHA"
           # Delete the branch through the API: this job has no checkout for a local delete.
           if gh api -X DELETE "repos/$REPO/git/refs/heads/$HEAD_REF" > /dev/null 2>&1; then

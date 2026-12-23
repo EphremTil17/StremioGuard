@@ -18,6 +18,7 @@ from stremioguard.comet.manager import extract_image_source
 from stremioguard.comet.validation import ephemeral_boot_check
 from stremioguard.config import SubprocessRunner
 from stremioguard.overrides import write_override_bundle
+from tests.compose_images import compose_image
 
 COMET_IMAGE_NEW = (
     "g0ldyy/comet@sha256:31a41fa64ed2e174fe0bae915a168a0c77ae4bca17b7efb8fa3a31d7c9f164ea"
@@ -25,7 +26,7 @@ COMET_IMAGE_NEW = (
 COMET_IMAGE_OLD = (
     "g0ldyy/comet@sha256:dca62133336e02784d02aaad861381820674d1c8e3e98a03797610b81ee4defe"
 )
-BUSYBOX_IMAGE = "busybox@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662"
+BUSYBOX_IMAGE = compose_image("busybox")
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("STREMIOGUARD_DOCKER_TESTS") != "1",
