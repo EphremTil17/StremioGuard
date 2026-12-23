@@ -24,15 +24,14 @@ from stremioguard.config import compose_command
 from stremioguard.env import atomic_write_text
 from stremioguard.guard import GluetunGuard
 from stremioguard.publishing import StackPublisher, ensure_gluetun_auth_config
+from tests.compose_images import compose_image
 from tests.conftest import PUBLIC_IPV4_HOST, FakeRunner, completed, make_config
 
 RESOURCE_PREFIX = "sgfix14-"
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-GLUETUN_IMAGE = (
-    "qmcgaw/gluetun@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027"
-)
-BUSYBOX_IMAGE = "busybox@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662"
+GLUETUN_IMAGE = compose_image("qmcgaw/gluetun")
+BUSYBOX_IMAGE = compose_image("busybox")
 COMET_IMAGE = "g0ldyy/comet@sha256:31a41fa64ed2e174fe0bae915a168a0c77ae4bca17b7efb8fa3a31d7c9f164ea"
 
 pytestmark = pytest.mark.skipif(

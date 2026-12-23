@@ -28,10 +28,10 @@ updates:
         patterns:
           - "*"
 
-  # Digest-pinned compose images, gluetun included: the watchdog depends on details of that
-  # image, and nginx fronts the public gateway. CI does not run these images yet, so a passing
-  # check proves nothing about them: these PRs wait for review, and the opt-in Docker suites
-  # (tests/*_docker.py, STREMIOGUARD_DOCKER_TESTS=1) are the way to test one.
+  # Digest-pinned compose images. nginx, Postgres, StremThru and busybox come as one weekly PR,
+  # which merges on its own once CI has run the real images of that PR (the compose-images job in
+  # .github/workflows/ci.yml). gluetun gets its own PR, so that it cannot hold up the others,
+  # and merges once the gluetun-image job has run it against a throwaway VPN server.
   - package-ecosystem: "docker-compose"
     directory: "/"
     schedule:
@@ -45,6 +45,12 @@ updates:
     open-pull-requests-limit: 4
     commit-message:
       prefix: "build"
+    groups:
+      compose-images:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "qmcgaw/gluetun"
     allow:
       - dependency-name: "muniftanjim/stremthru"
       - dependency-name: "nginx"

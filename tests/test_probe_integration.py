@@ -18,13 +18,12 @@ import pytest
 
 from stremioguard.config import SubprocessRunner, compose_command
 from stremioguard.guard import GluetunGuard
+from tests.compose_images import compose_image
 from tests.conftest import make_config
 
 CONTAINER_PREFIX = "sgfix7-"
-GLUETUN_IMAGE = (
-    "qmcgaw/gluetun@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027"
-)
-BUSYBOX_IMAGE = "busybox@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662"
+GLUETUN_IMAGE = compose_image("qmcgaw/gluetun")
+BUSYBOX_IMAGE = compose_image("busybox")
 PROBE_TIMEOUT_SECONDS = 3
 
 pytestmark = pytest.mark.skipif(

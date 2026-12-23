@@ -22,12 +22,13 @@ from stremioguard.publishing import (
     render_gluetun_env,
     render_stack_compose_override,
 )
+from tests.compose_images import compose_image
 from tests.conftest import make_comet_config
 from tests.test_env import AWKWARD_VALUES
 
 RESOURCE_PREFIX = os.environ.get("STREMIOGUARD_TEST_PREFIX", "sgfix10-")
 
-BUSYBOX_IMAGE = "busybox@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662"
+BUSYBOX_IMAGE = compose_image("busybox")
 COMET_IMAGE_LIVE = (
     "g0ldyy/comet@sha256:31a41fa64ed2e174fe0bae915a168a0c77ae4bca17b7efb8fa3a31d7c9f164ea"
 )

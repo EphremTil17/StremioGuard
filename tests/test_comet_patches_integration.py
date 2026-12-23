@@ -18,6 +18,7 @@ from stremioguard.comet.validate import run_validation
 from stremioguard.comet.validation import image_python_command, import_smoke_test
 from stremioguard.config import Runner, SubprocessRunner
 from stremioguard.overrides.bundle import SPECS, write_override_bundle
+from tests.compose_images import compose_image
 
 from .conftest import make_comet_config
 
@@ -34,7 +35,7 @@ COMET_LIVE_IMAGE = (
 COMET_PREV_IMAGE = (
     "g0ldyy/comet@sha256:dca62133336e02784d02aaad861381820674d1c8e3e98a03797610b81ee4defe"
 )
-POSTGRES_IMAGE = "postgres@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b"
+POSTGRES_IMAGE = compose_image("postgres")
 
 
 class NamedDockerRunner(Runner):
